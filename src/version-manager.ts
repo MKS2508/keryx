@@ -10,6 +10,10 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import logger from '@mks2508/better-logger';
+// The logger writes through a transport queue, so the bytes leave the
+// process a tick after the call that produced them. Every exit below
+// flushes the queue first, or the output is lost when it is a pipe.
+import { flushTransports } from '@mks2508/better-logger';
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { ok, err, isErr, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
@@ -744,6 +748,7 @@ if (import.meta.main) {
 
     if (type && !['major', 'minor', 'patch'].includes(type)) {
         log.error(`Invalid version type: ${type}. Valid: major, minor, patch`);
+        await flushTransports();
         process.exit(1);
     }
 
@@ -757,6 +762,7 @@ if (import.meta.main) {
         log.info('  --type <type>           Force version type (major|minor|patch)');
         log.info('  --prefix <prefix>       Change prefix (pre-alpha|alpha|beta|rc|empty for stable)');
         log.info('  --help, -h              Show this help');
+        await flushTransports();
         process.exit(0);
     }
 
@@ -774,6 +780,7 @@ if (import.meta.main) {
 
     if (isErr(result)) {
         log.error(`Version manager failed: ${result.error.message}`);
+        await flushTransports();
         process.exit(1);
     }
 }

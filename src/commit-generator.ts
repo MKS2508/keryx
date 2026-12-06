@@ -12,6 +12,12 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { spawnSync } from 'child_process';
 import logger from '@mks2508/better-logger';
+// better-logger writes through a transport queue: the bytes leave the
+// process a tick AFTER the call that produced them. A `process.exit()`
+// right after a log call kills the process before that happens, so the
+// output disappears when stdout/stderr is a pipe (an agent capturing
+// the output sees nothing). Every exit below flushes the queue first.
+import { flushTransports } from '@mks2508/better-logger';
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { ok, err, isErr, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
@@ -1139,6 +1145,7 @@ if (import.meta.main) {
     // because agents that probe `--version` want to capture it cleanly.
     if (args.includes('--version') || args.includes('-V')) {
         process.stdout.write(`keryx v${WIZARD_VERSION}\n`);
+        await flushTransports();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1191,6 +1198,7 @@ if (import.meta.main) {
         log.info('  7  validation failed (auto-approve refused)');
         log.info('  8  staging error');
         log.blank();
+        await flushTransports();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1233,6 +1241,7 @@ if (import.meta.main) {
             }
         }
         log.blank();
+        await flushTransports();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1253,5 +1262,6 @@ if (import.meta.main) {
 
     // v2.1: map the domain error to a distinct exit code so agents
     // can branch on "no changes" vs "AI failed" vs "push cancelled".
+    await flushTransports();
     process.exit(isErr(result) ? mapErrorToExitCode(result.error) : ExitCode.SUCCESS);
 }

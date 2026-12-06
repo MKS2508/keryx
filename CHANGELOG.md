@@ -61,6 +61,12 @@ AI call.
 
 ### Fixed
 
+- **The CLI's output now arrives through a pipe.** better-logger writes
+  through a transport queue, so the bytes left the process a tick after the
+  call that produced them: `keryx --help`, `keryx --list-providers` and the
+  help of the other binaries printed **nothing** when the output was a pipe —
+  which is how an agent or a CI job runs the CLI. Every exit of the four CLI
+  entry points flushes the queue before leaving.
 - The suite is hermetic: it runs with no API key in the environment and
   without touching the network.
 - The smoke scripts no longer import from an absolute `/tmp/keryx` path,

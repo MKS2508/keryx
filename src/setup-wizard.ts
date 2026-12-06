@@ -19,6 +19,10 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, basename } from 'path';
 import logger from '@mks2508/better-logger';
+// The logger writes through a transport queue, so the bytes leave the
+// process a tick after the call that produced them. Every exit below
+// flushes the queue first, or the output is lost when it is a pipe.
+import { flushTransports } from '@mks2508/better-logger';
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
@@ -532,12 +536,14 @@ if (import.meta.main) {
         log.info('  --force     Overwrite existing .commit-wizard.json');
         log.info('  --dry-run   Show the config that would be written without writing');
         log.info('  --help, -h  Show this help');
+        await flushTransports();
         process.exit(0);
     }
 
-    runSetupWizard({ force, dryRun }).then(result => {
+    runSetupWizard({ force, dryRun }).then(async result => {
         if (!result.ok) {
             log.error(`Setup wizard failed: ${(result as any).error}`);
+            await flushTransports();
             process.exit(1);
         }
     });

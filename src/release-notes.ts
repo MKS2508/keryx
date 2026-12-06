@@ -23,6 +23,10 @@
 import { spawnSync } from 'child_process';
 import { resolve } from 'path';
 import logger from '@mks2508/better-logger';
+// The logger writes through a transport queue, so the bytes leave the
+// process a tick after the call that produced them. Every exit below
+// flushes the queue first, or the output is lost when it is a pipe.
+import { flushTransports } from '@mks2508/better-logger';
 const log = logger;
 import { isErr, ok, err, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
 import { createProvider as defaultCreateProvider, createDecisionProvider as defaultCreateDecisionProvider } from './providers/index.js';
@@ -585,6 +589,7 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
         log.info('  --provider <name>     Provider: gemini-cli|gemini-sdk|groq|openrouter');
         log.info('  --model <model-id>    Model override');
         log.info('  --help, -h            Show this help');
+        await flushTransports();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -614,6 +619,7 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
             // is a pipe (reproduced: piped runs exit 1 with no message).
             process.stderr.write(`${result.error.message}\n`);
         }
+        await flushTransports();
         process.exit(ExitCode.ERROR);
     }
 
@@ -643,6 +649,7 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
     } else {
         process.stdout.write(renderReleaseNotesMarkdown(report) + '\n');
     }
+    await flushTransports();
     process.exit(ExitCode.SUCCESS);
 }
 
