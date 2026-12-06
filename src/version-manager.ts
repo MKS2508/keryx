@@ -26,7 +26,7 @@ import type {
     IVersionCommitInfo,
     VersionErrorCode,
 } from './types/index.js';
-import { installShutdownHandlers } from './utils/shutdown.js';
+import { installShutdownHandlers } from '@mks2508/better-logger/node';
 
 
 /**
@@ -754,7 +754,6 @@ if (import.meta.main) {
 
     if (type && !['major', 'minor', 'patch'].includes(type)) {
         log.error(`Invalid version type: ${type}. Valid: major, minor, patch`);
-        await log.cleanup();
         process.exit(1);
     }
 
@@ -768,7 +767,6 @@ if (import.meta.main) {
         log.info('  --type <type>           Force version type (major|minor|patch)');
         log.info('  --prefix <prefix>       Change prefix (pre-alpha|alpha|beta|rc|empty for stable)');
         log.info('  --help, -h              Show this help');
-        await log.cleanup();
         process.exit(0);
     }
 
@@ -786,7 +784,6 @@ if (import.meta.main) {
 
     if (isErr(result)) {
         log.error(`Version manager failed: ${result.error.message}`);
-        await log.cleanup();
         process.exit(1);
     }
 }

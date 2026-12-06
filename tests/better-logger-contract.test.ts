@@ -4,7 +4,7 @@
  * Two things are pinned here:
  *
  * 1. The version. The package was pinned to `0.18.2-alpha.1` (an alpha of
- *    an older line) while `0.18.5` is the latest on npm — the skill
+ *    an older line) while `0.19.0` is the latest on npm — the skill
  *    (`better-logger-usage`) says 0.18.x is a full API reset and that the
  *    version numbers went 5.0.2 → 0.18.x, so a pin has to be read against
  *    that line, not against semver order.
@@ -18,12 +18,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import logger from '@mks2508/better-logger';
+import { installShutdownHandlers, signalExitCode } from '@mks2508/better-logger/node';
 
 const PACKAGE_JSON = new URL('../package.json', import.meta.url);
 const INSTALLED = new URL('../node_modules/@mks2508/better-logger/package.json', import.meta.url);
 
 /** The lowest version keryx is written against. */
-const MINIMUM_VERSION = '0.18.5';
+const MINIMUM_VERSION = '0.19.0';
 
 function readJson(url: URL): Record<string, unknown> {
     return JSON.parse(readFileSync(url, 'utf8')) as Record<string, unknown>;
@@ -65,6 +66,13 @@ describe('better-logger — API surface keryx uses', () => {
         expect(typeof logger.cleanup).toBe('function');
         expect(typeof logger.flushTransports).toBe('function');
         expect(typeof logger.closeTransports).toBe('function');
+    });
+
+    it('exposes the CLI shutdown helper from the /node subpath', () => {
+        expect(typeof installShutdownHandlers).toBe('function');
+        expect(typeof signalExitCode).toBe('function');
+        expect(signalExitCode('SIGINT')).toBe(130);
+        expect(signalExitCode('SIGTERM')).toBe(143);
     });
 
     it('exposes the verbosity control the CLI uses', () => {

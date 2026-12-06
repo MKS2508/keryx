@@ -30,7 +30,7 @@ const log = logger;
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
 import { loadProjectConfig } from './project-config.js';
 import type { IProjectConfig, IProjectComponent, ProviderName } from './types/index.js';
-import { installShutdownHandlers } from './utils/shutdown.js';
+import { installShutdownHandlers } from '@mks2508/better-logger/node';
 
 
 /**
@@ -542,14 +542,12 @@ if (import.meta.main) {
         log.info('  --force     Overwrite existing .commit-wizard.json');
         log.info('  --dry-run   Show the config that would be written without writing');
         log.info('  --help, -h  Show this help');
-        await log.cleanup();
         process.exit(0);
     }
 
     runSetupWizard({ force, dryRun }).then(async result => {
         if (!result.ok) {
             log.error(`Setup wizard failed: ${(result as any).error}`);
-            await log.cleanup();
             process.exit(1);
         }
     });

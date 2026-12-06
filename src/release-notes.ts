@@ -34,7 +34,7 @@ import { isErr, ok, err, tryCatchAsync, type Result, type ResultError } from '@m
 import { createProvider as defaultCreateProvider, createDecisionProvider as defaultCreateDecisionProvider } from './providers/index.js';
 import { loadProjectConfig } from './project-config.js';
 import { parseTrailers, TRAILER_KEYS, type ITrailer, type TrailerKey } from './trailers.js';
-import { installShutdownHandlers } from './utils/shutdown.js';
+import { installShutdownHandlers } from '@mks2508/better-logger/node';
 import { ExitCode } from './reporter.js';
 import { trailerDecisionsQuestions, mapJevToTrailerDecisions } from './decisions.js';
 import type { IAIProvider, IDecisionProvider } from './types/index.js';
@@ -596,7 +596,6 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
         log.info('  --provider <name>     Provider: gemini-cli|gemini-sdk|groq|openrouter');
         log.info('  --model <model-id>    Model override');
         log.info('  --help, -h            Show this help');
-        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -626,7 +625,6 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
             // is a pipe (reproduced: piped runs exit 1 with no message).
             process.stderr.write(`${result.error.message}\n`);
         }
-        await log.cleanup();
         process.exit(ExitCode.ERROR);
     }
 
@@ -656,7 +654,6 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
     } else {
         process.stdout.write(renderReleaseNotesMarkdown(report) + '\n');
     }
-    await log.cleanup();
     process.exit(ExitCode.SUCCESS);
 }
 

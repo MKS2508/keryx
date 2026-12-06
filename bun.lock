@@ -7,7 +7,7 @@
       "dependencies": {
         "@google/genai": "^1.47.0",
         "@inquirer/prompts": "^8.3.2",
-        "@mks2508/better-logger": "0.18.5",
+        "@mks2508/better-logger": "0.19.0",
         "@mks2508/no-throw": "^0.1.0",
         "@typesafe-ai/sdk": "^0.6.0",
         "groq-sdk": "^1.1.2",
@@ -108,7 +108,7 @@
 
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 
-    "@mks2508/better-logger": ["@mks2508/better-logger@0.18.5", "", {}, "sha512-gtDLw4SPyqAXZWYqbFJQWJgsxzWBEn+hmkNtmf9TFb6aP/pe4Kovko9xzO9qDHivK0Dti422f0Qhu2ZICK2p/w=="],
+    "@mks2508/better-logger": ["@mks2508/better-logger@0.19.0", "", {}, "sha512-2qcDTLWZFaAIll0G5zJpInQs18dlHbHafHyvLI0Zs0gPA+WRz5XUoToShdIdbwSWcHQP+9kA55kU6QcdfvXWLw=="],
 
     "@mks2508/no-throw": ["@mks2508/no-throw@0.1.0", "", {}, "sha512-/CI8FqiO3oLw66XIQ07mw13b6PDNh1vit0cGzUBLq5MfJUTKDU0yaKFE0l9CqSpe6xv4n4+z4RWEytP5xePKZQ=="],
 

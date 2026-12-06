@@ -28,7 +28,7 @@ import { runReleaseNotesCli } from './release-notes.js';
 import { createProvider, createDecisionProvider, listProviders, listDecisionProviders } from './providers/index.js';
 import { loadProjectConfig } from './project-config';
 import { detectTerminalCapabilities, formatProviderBadge, shouldUseFancyOutput, type ITerminalCapabilities } from './utils/index.js';
-import { installShutdownHandlers } from './utils/shutdown.js';
+import { installShutdownHandlers } from '@mks2508/better-logger/node';
 import {
     decideStaging,
     applyStaging,
@@ -1153,7 +1153,6 @@ if (import.meta.main) {
     // because agents that probe `--version` want to capture it cleanly.
     if (args.includes('--version') || args.includes('-V')) {
         process.stdout.write(`keryx v${WIZARD_VERSION}\n`);
-        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1206,7 +1205,6 @@ if (import.meta.main) {
         log.info('  7  validation failed (auto-approve refused)');
         log.info('  8  staging error');
         log.blank();
-        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1249,7 +1247,6 @@ if (import.meta.main) {
             }
         }
         log.blank();
-        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1270,6 +1267,5 @@ if (import.meta.main) {
 
     // v2.1: map the domain error to a distinct exit code so agents
     // can branch on "no changes" vs "AI failed" vs "push cancelled".
-    await log.cleanup();
     process.exit(isErr(result) ? mapErrorToExitCode(result.error) : ExitCode.SUCCESS);
 }
