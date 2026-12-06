@@ -10,6 +10,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import logger from '@mks2508/better-logger';
+// The logger writes through an async pipeline, so the bytes leave the
+// process a tick after the call that produced them. Every exit below
+// drains the logger first (`logger.cleanup()` — the package's
+// documented shutdown recipe:
+// https://mks2508.github.io/advanced-logger/docs/transports.md), or
+// the output is lost when it is a pipe.
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { ok, err, isErr, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
@@ -20,6 +26,7 @@ import type {
     IVersionCommitInfo,
     VersionErrorCode,
 } from './types/index.js';
+import { installShutdownHandlers } from '@mks2508/better-logger/node';
 
 
 /**
@@ -730,6 +737,9 @@ class VersionManager {
 
 // ─── CLI Entry Point ─────────────────────────────────────────
 if (import.meta.main) {
+    // Ctrl-C (or a TERM) drains the logger before leaving, so the lines
+    // already written are not lost with the process.
+    installShutdownHandlers();
     const manager = new VersionManager();
 
     const args = process.argv.slice(2);

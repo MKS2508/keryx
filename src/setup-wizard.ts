@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 /**
- * Setup wizard for gemini-commit-wizard.
+ * Setup wizard for keryx.
  *
  * Interactive command that generates a `.commit-wizard.json` for the
  * current project. Auto-detects tech stack and existing config, then
@@ -19,11 +19,18 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, basename } from 'path';
 import logger from '@mks2508/better-logger';
+// The logger writes through an async pipeline, so the bytes leave the
+// process a tick after the call that produced them. Every exit below
+// drains the logger first (`logger.cleanup()` — the package's
+// documented shutdown recipe:
+// https://mks2508.github.io/advanced-logger/docs/transports.md), or
+// the output is lost when it is a pipe.
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
-import { tryCatchAsync, type Result } from '@mks2508/no-throw';
-import { loadProjectConfig, detectTechStack, detectPlatform } from './project-config.js';
-import type { IProjectConfig, IProjectComponent } from './types/index.js';
+import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
+import { loadProjectConfig } from './project-config.js';
+import type { IProjectConfig, IProjectComponent, ProviderName } from './types/index.js';
+import { installShutdownHandlers } from '@mks2508/better-logger/node';
 
 
 /**
@@ -51,8 +58,9 @@ export interface ISetupWizardInput {
         bodyLanguage?: string;
         includeTechnical?: boolean;
         includeChangelog?: boolean;
+        includeTrailers?: boolean;
     };
-    provider?: 'gemini-sdk' | 'groq' | 'openrouter' | 'gemini-cli';
+    provider?: ProviderName;
     model?: string;
     noPush?: boolean;
     stagingMode?: 'all' | 'staged-only' | 'specific';
@@ -183,7 +191,12 @@ function humaniseComponentName(id: string): string {
  * 1. GEMINI_API_KEY -> gemini-2.5-flash
  * 2. GROQ_API_KEY -> llama-3.3-70b-versatile
  * 3. OPENROUTER_API_KEY -> anthropic/claude-sonnet-4
- * 4. (none)
+ * 4. ANTHROPIC_AUTH_TOKEN / ANTHROPIC_API_KEY -> claude-sonnet-4-5
+ * 5. (none)
+ *
+ * The `agy` binary is not checked here: this function reads the
+ * environment, and the CLI's auto-detection already prefers agy when
+ * it is installed.
  *
  * @returns Resolved provider/model pair, or null when no keys are set
  */
@@ -196,6 +209,24 @@ export function detectProviderPreference(): { provider: string; model: string } 
     }
     if (process.env.OPENROUTER_API_KEY) {
         return { provider: 'openrouter', model: 'anthropic/claude-sonnet-4' };
+    }
+    if (process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY) {
+        return { provider: 'anthropic-compatible', model: 'claude-sonnet-4-5' };
+    }
+    return null;
+}
+
+/**
+ * v3.1: detect a preferred DECISION provider from environment.
+ * Today the only decision provider is jev (TypeSafe). The check is
+ * independent of `detectProviderPreference` so a user can have only
+ * the decision provider set (rare) or only the text provider set
+ * (common) without breaking the wizard. Honors both `JEV_API_KEY`
+ * (keryx convention) and `TYPESAFE_API_KEY` (SDK default).
+ */
+export function detectDecisionProviderPreference(): { decisionProvider: string } | null {
+    if (process.env.JEV_API_KEY || process.env.TYPESAFE_API_KEY) {
+        return { decisionProvider: 'jev' };
     }
     return null;
 }
@@ -303,6 +334,12 @@ function buildQuestions(
             default: detected.commitFormat?.includeChangelog ?? true,
         },
         {
+            key: 'includeTrailers',
+            type: 'confirm',
+            message: 'Propose release-note trailers (Release-Note/Breaking/Upgrade-Step/Security) when justified?',
+            default: detected.commitFormat?.includeTrailers ?? true,
+        },
+        {
             key: 'noPush',
             type: 'confirm',
             message: 'Default to --no-push (require --confirm-push to push)?',
@@ -344,7 +381,7 @@ export async function runSetupWizard(options: {
     dryRun?: boolean;
     input?: ISetupWizardInput;
     promptFn?: ISetupPromptFn;
-} = {}): Promise<Result<SetupResult, string>> {
+ } = {}): Promise<Result<SetupResult, ResultError<'SETUP_ERROR'>>> {
     return tryCatchAsync(async () => {
         const projectRoot = options.projectRoot ?? process.cwd();
         const targetPath = join(projectRoot, '.commit-wizard.json');
@@ -374,6 +411,11 @@ export async function runSetupWizard(options: {
             detected.model = providerPref.model;
         }
 
+        const decisionProviderPref = detectDecisionProviderPreference();
+        if (decisionProviderPref) {
+            detected.decisionProvider = decisionProviderPref.decisionProvider as IProjectConfig['decisionProvider'];
+        }
+
         const override = options.input ?? {};
         const merged = applyInputOverrides(detected, override);
 
@@ -394,6 +436,7 @@ export async function runSetupWizard(options: {
                 titleLanguage: merged.commitFormat?.titleLanguage ?? 'english',
                 bodyLanguage: merged.commitFormat?.bodyLanguage ?? 'spanish',
                 includeChangelog: merged.commitFormat?.includeChangelog ?? true,
+                includeTrailers: merged.commitFormat?.includeTrailers ?? true,
                 noPush: override.noPush ?? true,
             };
         }
@@ -412,6 +455,7 @@ export async function runSetupWizard(options: {
                 bodyLanguage: String(answers.bodyLanguage ?? 'spanish'),
                 includeTechnical: merged.commitFormat?.includeTechnical ?? true,
                 includeChangelog: Boolean(answers.includeChangelog ?? true),
+                includeTrailers: Boolean(answers.includeTrailers ?? merged.commitFormat?.includeTrailers ?? true),
             },
             provider: (merged.provider ?? 'groq') as IProjectConfig['provider'],
             model: merged.model,
@@ -459,14 +503,12 @@ async function defaultPrompt(questions: ISetupQuestion[]): Promise<Record<string
                 answers[q.key] = await select({
                     message: q.message,
                     choices: q.choices ?? [],
-                    default: q.default as string | undefined,
                 });
                 break;
             case 'checkbox':
                 answers[q.key] = await checkbox({
                     message: q.message,
                     choices: q.choices ?? [],
-                    default: q.default as string[] | undefined,
                 });
                 break;
             case 'confirm':
@@ -484,6 +526,9 @@ async function defaultPrompt(questions: ISetupQuestion[]): Promise<Record<string
 // ─── CLI entry point ──────────────────────────────────────────
 
 if (import.meta.main) {
+    // Ctrl-C (or a TERM) drains the logger before leaving, so the lines
+    // already written are not lost with the process.
+    installShutdownHandlers();
     const args = process.argv.slice(2);
     const force = args.includes('--force');
     const dryRun = args.includes('--dry-run');
@@ -500,7 +545,7 @@ if (import.meta.main) {
         process.exit(0);
     }
 
-    runSetupWizard({ force, dryRun }).then(result => {
+    runSetupWizard({ force, dryRun }).then(async result => {
         if (!result.ok) {
             log.error(`Setup wizard failed: ${(result as any).error}`);
             process.exit(1);

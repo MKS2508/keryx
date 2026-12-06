@@ -4,7 +4,8 @@
  */
 
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
-import type { IAIProvider, ProviderName } from '../types/index.js';
+import { withDeadline } from './deadline.js';
+import type { IAIProvider, IGenerateOptions, ProviderName } from '../types/index.js';
 
 /**
  * Provider using the official Google GenAI SDK.
@@ -44,31 +45,45 @@ export class GeminiSdkProvider implements IAIProvider {
     /**
      * Generate a response using the Google GenAI SDK.
      * @param prompt - The prompt text to send
+     * @param options - Deadline for the call (timeout and/or abort signal)
      * @returns The model's text response
+     * @throws ProviderDeadlineError when the deadline expires or the caller aborts
      */
-    async generate(prompt: string): Promise<string> {
+    async generate(prompt: string, options: IGenerateOptions = {}): Promise<string> {
         const apiKey = process.env.GEMINI_API_KEY;
         if (!apiKey) {
             throw new Error('GEMINI_API_KEY environment variable is not set');
         }
 
-        const { GoogleGenAI } = await import('@google/genai');
-        const ai = new GoogleGenAI({ apiKey });
+        return withDeadline(async (signal) => {
+            const { GoogleGenAI } = await import('@google/genai');
+            const ai = new GoogleGenAI({ apiKey });
 
-        const response = await ai.models.generateContent({
-            model: this.model,
-            contents: prompt,
-        });
+            const response = await ai.models.generateContent({
+                model: this.model,
+                contents: prompt,
+                config: {
+                    abortSignal: signal,
+                    ...(options.timeoutMs
+                        ? { httpOptions: { timeout: options.timeoutMs } }
+                        : {}),
+                },
+            });
 
-        return response.text || '';
+            return response.text || '';
+        }, options);
     }
 
     /**
      * Generate with Result pattern wrapping.
      * @param prompt - The prompt text to send
+     * @param options - Deadline for the call (timeout and/or abort signal)
      * @returns Result with the generated text or a PROVIDER_ERROR
      */
-    async safeGenerate(prompt: string): Promise<Result<string, ResultError<'PROVIDER_ERROR'>>> {
-        return tryCatchAsync(async () => this.generate(prompt), 'PROVIDER_ERROR');
+    async safeGenerate(
+        prompt: string,
+        options: IGenerateOptions = {},
+    ): Promise<Result<string, ResultError<'PROVIDER_ERROR'>>> {
+        return tryCatchAsync(async () => this.generate(prompt, options), 'PROVIDER_ERROR');
     }
 }

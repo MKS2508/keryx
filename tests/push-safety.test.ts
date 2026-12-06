@@ -67,7 +67,7 @@ describe('CommitGenerator — push safety', () => {
 
             const generator = new CommitGenerator({
                 projectRoot: repo.path,
-                provider: 'gemini-sdk' as any,
+                providerInstance: fakeProvider,
                 stagingMode: 'all',
                 addFiles: ['untracked.txt'],
                 isAgent: true,
@@ -76,8 +76,6 @@ describe('CommitGenerator — push safety', () => {
                 quiet: true,
                 silent: false,
             });
-            // Replace the provider instance
-            (generator as any).provider = fakeProvider;
 
             const result = await generator.generate();
 
@@ -100,32 +98,31 @@ describe('CommitGenerator — push safety', () => {
 
             const generator = new CommitGenerator({
                 projectRoot: repo.path,
-                provider: 'gemini-sdk' as any,
                 stagingMode: 'all',
                 isAgent: true,
                 autoApprove: true,
                 noPush: true,
                 quiet: true,
-            });
-            // Override with a provider that returns a malformed proposal
-            // (no `### Archivos de la Propuesta` section — executeCommit
-            // must refuse this with MISSING_PROPOSAL_FILES)
-            (generator as any).provider = {
-                ...fakeProvider,
-                async generate() {
-                    return [
-                        '### **Propuesta de Commit #1**',
-                        '',
-                        '```markdown',
-                        'feat(test): no files declared',
-                        '',
-                        'Body',
-                        '',
-                        '```',
-                        '',
-                    ].join('\n');
+                // A provider that returns a malformed proposal (no
+                // `### Archivos de la Propuesta` section — executeCommit
+                // must refuse this with MISSING_PROPOSAL_FILES).
+                providerInstance: {
+                    ...fakeProvider,
+                    async generate() {
+                        return [
+                            '### **Propuesta de Commit #1**',
+                            '',
+                            '```markdown',
+                            'feat(test): no files declared',
+                            '',
+                            'Body',
+                            '',
+                            '```',
+                            '',
+                        ].join('\n');
+                    },
                 },
-            };
+            });
 
             // The parser returns a proposal with empty files. The
             // executeCommit method must refuse it (F4 footgun).
@@ -151,7 +148,7 @@ describe('CommitGenerator — push safety', () => {
             // Verify the generator uses branch resolution
             const generator = new CommitGenerator({
                 projectRoot: repo.path,
-                provider: 'gemini-sdk' as any,
+                providerInstance: fakeProvider,
                 stagingMode: 'staged-only',
                 isAgent: true,
                 quiet: true,
@@ -170,7 +167,7 @@ describe('CommitGenerator — push safety', () => {
 
             const generator = new CommitGenerator({
                 projectRoot: repo.path,
-                provider: 'gemini-sdk' as any,
+                providerInstance: fakeProvider,
                 isAgent: true,
                 quiet: true,
                 noPush: true,
@@ -183,7 +180,7 @@ describe('CommitGenerator — push safety', () => {
         it('accepts a normal branch', async () => {
             const generator = new CommitGenerator({
                 projectRoot: repo.path,
-                provider: 'gemini-sdk' as any,
+                providerInstance: fakeProvider,
                 isAgent: true,
                 quiet: true,
                 noPush: true,

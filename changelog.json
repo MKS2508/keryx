@@ -1,6 +1,72 @@
 {
-  "current_version": "0.2.1",
+  "current_version": "3.0.0",
   "versions": [
+    {
+      "version": "3.0.0",
+      "date": "2026-12-06",
+      "type": "major",
+      "title": "keryx v3: hybrid pipeline, release-note trailers, deadline on every AI call",
+      "changes": [
+        {
+          "type": "breaking",
+          "title": "The package is now @mks2508/keryx",
+          "description": "The unscoped keryx name on npm belongs to an unrelated framework, so the package ships under the @mks2508 scope."
+        },
+        {
+          "type": "breaking",
+          "title": "The binaries are renamed",
+          "description": "gemini-commit -> keryx, gemini-commit-init -> keryx-init, gemini-version -> keryx-version. keryx-gen is gone: it pointed at the same file as keryx since v3 merged the interactive UI into the single CLI."
+        },
+        {
+          "type": "breaking",
+          "title": "The interactive UI and the TPV release flow are removed",
+          "description": "commit-ui.ts, auto-release-gemini.ts, git-client.ts, git-utils.ts and github-release-manager.ts are gone. keryx is the CLI."
+        },
+        {
+          "type": "feature",
+          "title": "Hybrid pipeline: jev classifies, agy writes",
+          "description": "jev (TypeSafe System One Model) turns the diff into typed decisions; agy (a CLI-backed LLM) writes the commit body with those decisions as structured context. Text-only mode still works without a decision provider."
+        },
+        {
+          "type": "feature",
+          "title": "Release-note trailers at commit time",
+          "description": "keryx proposes Release-Note:, Breaking:, Upgrade-Step: and Security: trailers, so a deterministic changelog pipeline can build the release prose without an AI in the release path."
+        },
+        {
+          "type": "feature",
+          "title": "keryx release-notes subcommand",
+          "description": "Propose-only: finds the commits of a release plan missing their trailers and proposes the missing ones. It never writes."
+        },
+        {
+          "type": "feature",
+          "title": "New provider: anthropic-compatible",
+          "description": "Any endpoint that speaks the Anthropic messages API. The base URL (ANTHROPIC_BASE_URL) and the model (ANTHROPIC_MODEL) are configurable; proxies authenticate with ANTHROPIC_AUTH_TOKEN and the official API with ANTHROPIC_API_KEY."
+        },
+        {
+          "type": "feature",
+          "title": "generate() takes a deadline",
+          "description": "timeoutMs and/or an AbortSignal, honoured by every provider: the call ends at the deadline even when the transport ignores the signal, and the request is cancelled rather than abandoned. release-notes uses a 30 s default (KERYX_AI_TIMEOUT_MS)."
+        },
+        {
+          "type": "improvement",
+          "title": "OpenRouter talks to the REST endpoint",
+          "description": "The SDK nests the payload under chatGenerationParams and wraps the answer in an fp Result; the direct call is the same request with the same answer. The @openrouter/sdk dependency is gone."
+        },
+        {
+          "type": "fix",
+          "title": "The suite is hermetic",
+          "description": "It runs with no API key in the environment and without touching the network. The smoke scripts no longer import from an absolute /tmp/keryx path, which broke tsc --noEmit outside the author's machine."
+        }
+      ],
+      "technical_notes": "- Renamed the package to @mks2508/keryx; publishConfig access public\n- Bins: keryx, keryx-init, keryx-version (keryx-gen dropped as a duplicate of keryx)\n- Added src/providers/deadline.ts: withDeadline() + ProviderDeadlineError\n- Added src/providers/anthropic-compatible.ts\n- Rewrote src/providers/openrouter.ts over REST; removed @openrouter/sdk\n- generate(prompt, options) on every provider; decide(state, questions, options) on jev\n- CLI providers pass the timeout to Bun.spawnSync, which kills the process at the deadline\n- release-notes: DEFAULT_AI_TIMEOUT_MS = 30 s, overridable with KERYX_AI_TIMEOUT_MS\n- Added CHANGELOG.md and shipped it in files",
+      "breaking_changes": [
+        "The package name changed from gemini-commit-wizard to @mks2508/keryx",
+        "The binaries changed from gemini-commit* to keryx, keryx-init, keryx-version; keryx-gen was removed",
+        "The interactive UI (commit-ui.ts) and the TPV release flow were removed",
+        "OpenRouter now talks to the REST endpoint instead of @openrouter/sdk"
+      ],
+      "commit_hash": ""
+    },
     {
       "version": "0.2.1",
       "date": "2026-04-06",
