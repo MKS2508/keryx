@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="commit-ui-interactive" type="BunRunConfiguration">
+  <configuration default="false" name="commit-interactive" type="BunRunConfiguration">
     <option name="applicationParameters" value="" />
-    <option name="program" value="src/commit-ui.ts" />
+    <option name="program" value="src/commit-generator.ts" />
     <option name="workingDirectory" value="$PROJECT_DIR$" />
     <method v="2">
       <option name="RunConfigurationTask" enabled="true" run_configuration_name="git status check" run_configuration_type="ShRunConfiguration" />

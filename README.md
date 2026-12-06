@@ -17,7 +17,9 @@
 
 ## Features
 
-- **Multi-Provider AI**: Choose between Gemini SDK, Groq, OpenRouter (300+ models), or Gemini CLI
+- **Hybrid Pipeline**: `jev` classifies the diff into typed decisions, `agy` writes the commit body with them
+- **Multi-Provider AI**: agy, Gemini SDK, Groq, OpenRouter (300+ models), any Anthropic-compatible endpoint, or Gemini CLI
+- **Deadlines**: every AI call takes a timeout and/or an abort signal, and ends on time
 - **Auto-Detection**: Automatically selects the best available provider from your environment
 - **Per-Project Config**: `.commit-wizard.json` for project-specific context, components, and preferences
 - **Agent-First**: `--agent`/`--ci` mode, JSON envelopes on stdout, meaningful exit codes
@@ -31,14 +33,55 @@
 
 ## AI Providers
 
-| Provider | Env Variable | Default Model | Speed | Notes |
-|----------|-------------|---------------|-------|-------|
-| **Gemini SDK** | `GEMINI_API_KEY` | `gemini-2.5-flash` | Fast | Recommended default |
-| **Groq** | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | Ultra-fast | Best latency |
-| **OpenRouter** | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-4` | Varies | 300+ models available |
-| **Gemini CLI** | _(needs `gemini` binary)_ | CLI default | Moderate | No API key needed |
+### Text providers (they write the commit body)
 
-**Auto-detection order**: Gemini SDK > Groq > OpenRouter > Gemini CLI. The first provider with a valid API key (or binary) is used.
+| Provider | `--provider` | Env Variable | Default Model | Notes |
+|----------|--------------|-------------|---------------|-------|
+| **agy** | `agy` | _(needs `agy` binary)_ | CLI default | v3.1 default; a heavy CLI-backed LLM |
+| **Gemini SDK** | `gemini-sdk` | `GEMINI_API_KEY` | `gemini-2.5-flash` | Fast |
+| **Groq** | `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | Ultra-fast, best latency |
+| **OpenRouter** | `openrouter` | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-4` | 300+ models, over REST |
+| **Anthropic-compatible** | `anthropic-compatible` | `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` | Any endpoint with the Anthropic messages API |
+| **Gemini CLI** | `gemini-cli` | _(needs `gemini` binary)_ | CLI default | No API key needed |
+
+**Auto-detection order**: agy > Gemini SDK > Groq > OpenRouter >
+Anthropic-compatible > Gemini CLI. The first provider with a valid API key
+(or binary) is used.
+
+### Decision provider (it classifies the diff)
+
+| Provider | `--decision-provider` | Env Variable | Default Model | Notes |
+|----------|-----------------------|-------------|---------------|-------|
+| **jev** | `jev` | `JEV_API_KEY` or `TYPESAFE_API_KEY` | `jev-latest` | TypeSafe's System One Model; typed answers with calibrated probabilities |
+
+The decision provider is opt-in: without it keryx runs text-only.
+
+### Anthropic-compatible endpoints
+
+Any endpoint that speaks the Anthropic messages API works — the official
+one or a proxy in front of another model:
+
+```bash
+export ANTHROPIC_BASE_URL=https://proxy.internal   # optional, defaults to the official API
+export ANTHROPIC_MODEL=my-model                     # optional
+export ANTHROPIC_AUTH_TOKEN=...                     # proxies (bearer)
+# or
+export ANTHROPIC_API_KEY=...                        # the official API (x-api-key)
+```
+
+### Deadlines
+
+Every provider call takes a deadline, so a hung AI call cannot hang the
+caller:
+
+```typescript
+const text = await provider.generate(prompt, { timeoutMs: 30_000 });
+const text = await provider.generate(prompt, { signal: controller.signal });
+```
+
+The call ends at the deadline even when the transport ignores the abort
+signal, and the request is cancelled rather than abandoned. `keryx
+release-notes` uses a 30 s default (`KERYX_AI_TIMEOUT_MS`).
 
 ## Quick Start
 
@@ -46,10 +89,14 @@
 
 - [Bun](https://bun.sh) runtime installed
 - At least ONE of:
+  - the `agy` binary installed (v3.1 default text provider)
   - `GEMINI_API_KEY` environment variable (for Gemini SDK)
   - `GROQ_API_KEY` environment variable (for Groq)
   - `OPENROUTER_API_KEY` environment variable (for OpenRouter)
+  - `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` (for an Anthropic-compatible endpoint)
   - [Gemini CLI](https://ai.google.dev/gemini-api/docs/gemini-cli) binary installed (fallback)
+- Optional, for the hybrid pipeline: `JEV_API_KEY` (or `TYPESAFE_API_KEY`)
+  enables the decision provider that classifies the diff.
 
 ### Installation
 
@@ -229,7 +276,8 @@ keryx [options]
 
 | Option | Description | Values |
 |--------|-------------|--------|
-| `--provider` | AI provider to use | `gemini-sdk`, `groq`, `openrouter`, `gemini-cli` |
+| `--provider` | AI provider to use | `agy`, `gemini-sdk`, `groq`, `openrouter`, `anthropic-compatible`, `gemini-cli` |
+| `--decision-provider` | Decision provider to use | `jev` |
 | `--model` | Override default model | Any model ID supported by the provider |
 | `--context` | Describe the work being done | Any descriptive text |
 | `--context-file` | Read context from a file | Path |

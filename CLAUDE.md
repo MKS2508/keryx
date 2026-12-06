@@ -9,26 +9,42 @@ trailers that feed a deterministic changelog pipeline (styx-style:
 
 ### Multi-Provider System
 
-4 AI providers via a common `IAIProvider` interface (`src/types/provider.types.ts`,
-implementations in `src/providers/`):
+Text providers share a common `IAIProvider` interface
+(`src/types/provider.types.ts`, implementations in `src/providers/`); the
+decision provider (`jev`) has its own `IDecisionProvider`:
 
 | Provider | Class | Env Variable | Default Model |
 |----------|-------|-------------|---------------|
+| agy | `AgyProvider` | _(needs `agy` binary)_ | CLI default |
 | Gemini SDK | `GeminiSdkProvider` | `GEMINI_API_KEY` | `gemini-2.5-flash` |
 | Groq | `GroqProvider` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
 | OpenRouter | `OpenRouterProvider` | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-4` |
+| Anthropic-compatible | `AnthropicCompatibleProvider` | `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
 | Gemini CLI | `GeminiCliProvider` | _(needs `gemini` binary)_ | CLI default |
+| jev (decision) | `JevProvider` | `JEV_API_KEY` / `TYPESAFE_API_KEY` | `jev-latest` |
 
 **Auto-detection order** (when no `--provider` specified):
-1. `GEMINI_API_KEY` set -> Gemini SDK
-2. `GROQ_API_KEY` set -> Groq
-3. `OPENROUTER_API_KEY` set -> OpenRouter
-4. `gemini` binary found -> Gemini CLI
+1. `agy` binary found -> agy
+2. `GEMINI_API_KEY` set -> Gemini SDK
+3. `GROQ_API_KEY` set -> Groq
+4. `OPENROUTER_API_KEY` set -> OpenRouter
+5. `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY` set -> Anthropic-compatible
+6. `gemini` binary found -> Gemini CLI
 
 Provider selection: `--provider <name>`, `COMMIT_WIZARD_PROVIDER` env var, or `.commit-wizard.json` `provider` field.
 
 New providers slot into `PROVIDER_MAP` in `src/providers/index.ts` — one entry
 per name, each mapping to a factory `(model?) => IAIProvider`.
+
+### Deadlines
+
+`generate(prompt, options?)` and `decide(state, questions, options?)` take
+an `IGenerateOptions` (`timeoutMs` and/or `signal`). Every provider runs
+the call through `withDeadline()` (`src/providers/deadline.ts`): the
+transport gets the abort signal, and the call is raced against the abort
+so it ends on time even when the transport ignores the signal. The CLI
+providers pass the timeout to `Bun.spawnSync`, which kills the process at
+the deadline.
 
 ### Project Configuration
 
@@ -169,15 +185,21 @@ bun src/version-manager.ts --type minor # Force minor bump
 bun src/version-manager.ts --prefix alpha # Pre-release
 ```
 
-Installed bins: `keryx` / `keryx-gen` (commit core), `keryx-init` (setup wizard),
+Installed bins: `keryx` (commit core + `release-notes`), `keryx-init` (setup wizard),
 `keryx-version` (version manager).
 
 ## SDK Notes
 
-### OpenRouter SDK
-- Named export: `import { OpenRouter } from '@openrouter/sdk'`
-- API: `client.chat.send({ model, messages, stream: false })`
-- Response: `(result as any).choices?.[0]?.message?.content`
+### OpenRouter (REST)
+- `POST https://openrouter.ai/api/v1/chat/completions`
+- Body: `{ model, messages: [{ role: 'user', content: prompt }] }`
+- Response: `json.choices?.[0]?.message?.content`
+
+### Anthropic-compatible (REST)
+- `POST ${ANTHROPIC_BASE_URL}/v1/messages` (default base: `https://api.anthropic.com`)
+- Body: `{ model, max_tokens, messages: [{ role: 'user', content: prompt }] }`
+- Auth: `ANTHROPIC_AUTH_TOKEN` -> `Authorization: Bearer`; `ANTHROPIC_API_KEY` -> `x-api-key`
+- Response: `json.content?.map(c => c.text ?? '').join('')`
 
 ### Gemini SDK
 - `import { GoogleGenAI } from '@google/genai'`
@@ -210,7 +232,7 @@ bun install
 npm publish
 ```
 
-Note: npm strips `.ts` bin entries. Consumers should use `bun node_modules/keryx/src/commit-generator.ts` in their scripts.
+Note: npm strips `.ts` bin entries. Consumers should use `bun node_modules/@mks2508/keryx/src/commit-generator.ts` in their scripts.
 
 ## Author Guidelines
 
