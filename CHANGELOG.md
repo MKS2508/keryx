@@ -56,10 +56,13 @@ AI call.
   under `chatGenerationParams` and wraps the answer in an fp-style
   `Result`; the direct call is the same request with the same answer and
   one less moving part. The `@openrouter/sdk` dependency is gone.
-- **better-logger 0.18.2-alpha.1 → 0.18.5.** The pin was an alpha of an
-  older line; 0.18.5 is the latest on npm. Every exit of the CLI now
-  drains the logger with `logger.cleanup()` — the package's documented
-  shutdown recipe — instead of only flushing.
+- **better-logger 0.18.2-alpha.1 → 0.19.0.** The pin was an alpha of an
+  older line; 0.19.0 is the latest on npm. Two things came with it: the
+  logger writes in the caller's tick when no `beforeLog` hook is
+  registered, so the CLI's exits no longer need an explicit drain, and
+  the graceful shutdown of a CLI (`installShutdownHandlers()`, SIGINT /
+  SIGTERM → drain and exit 130/143) is now the package's API instead of a
+  local copy.
 - The auto-detection order is `agy` → Gemini SDK → Groq → OpenRouter →
   Anthropic-compatible → Gemini CLI.
 
