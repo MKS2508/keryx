@@ -4,11 +4,14 @@
  * prints the typed decisions. Hermetic to the classification step.
  */
 import { readFileSync } from 'fs';
-import { JevProvider } from '/tmp/keryx/src/providers/jev';
-import { commitDecisionsQuestions, mapJevToCommitDecisions } from '/tmp/keryx/src/decisions';
+import { JevProvider } from '../../src/providers/jev';
+import { commitDecisionsQuestions, mapJevToCommitDecisions } from '../../src/decisions';
+
+/** Where the diff to classify lives (override with JEV_SMOKE_DIFF). */
+const DIFF_FILE = process.env.JEV_SMOKE_DIFF ?? '/tmp/dfe148f_diff.txt';
 
 async function main() {
-    const diff = readFileSync('/tmp/dfe148f_diff.txt', 'utf-8');
+    const diff = readFileSync(DIFF_FILE, 'utf-8');
     const jev = new JevProvider();
     if (!jev.isAvailable()) {
         console.error('JEV not available — set JEV_API_KEY');

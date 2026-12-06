@@ -9,12 +9,12 @@
  * actually see, then call jev.
  */
 import { execSync } from 'child_process';
-import { JevProvider } from '/tmp/keryx/src/providers/jev';
+import { JevProvider } from '../../src/providers/jev';
 import {
     commitDecisionsQuestions,
     mapJevToCommitDecisions,
     truncateForDecisionProvider,
-} from '/tmp/keryx/src/decisions';
+} from '../../src/decisions';
 
 const STYX = '/Volumes/KODAK1TB/REPOS y PROYECTOS/styx';
 
