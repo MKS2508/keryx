@@ -8,6 +8,7 @@ build/
 
 # Temporary files
 .temp/
+.tmp/
 *.temp
 *.tmp
 

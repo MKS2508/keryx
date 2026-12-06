@@ -1,11 +1,15 @@
 {
-  "name": "keryx",
+  "name": "@mks2508/keryx",
   "version": "3.0.0",
   "description": "AI-powered Git commit generation. v3.1 hybrid pipeline: jev (TypeSafe System One Model) classifies the diff, agy (CLI LLM) writes the commit body. Release-note trailers are also jev-refined.",
   "main": "src/commit-generator.ts",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
     "commit": "bun src/commit-generator.ts",
@@ -24,6 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
+    "keryx",
     "git",
     "commit",
     "ai",
@@ -84,7 +89,6 @@
   ],
   "bin": {
     "keryx": "./src/commit-generator.ts",
-    "keryx-gen": "./src/commit-generator.ts",
     "keryx-init": "./src/setup-wizard.ts",
     "keryx-version": "./src/version-manager.ts"
   }

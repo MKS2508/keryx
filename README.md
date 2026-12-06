@@ -5,7 +5,7 @@
 **AI-Powered Git Commit Generation with Multi-Provider Support**
 
 [![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
-[![npm](https://img.shields.io/npm/v/keryx?style=for-the-badge&logo=npm)](https://www.npmjs.com/package/keryx)
+[![npm](https://img.shields.io/npm/v/@mks2508/keryx?style=for-the-badge&logo=npm)](https://www.npmjs.com/package/@mks2508/keryx)
 [![Bun](https://img.shields.io/badge/Bun-1.0+-ff69b4?style=for-the-badge&logo=bun)](https://bun.sh)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue?style=for-the-badge&logo=typescript)](https://typescriptlang.org)
 
@@ -55,9 +55,9 @@
 
 ```bash
 # Install as a dependency in your project
-npm install keryx
+npm install @mks2508/keryx
 # or
-bun add keryx
+bun add @mks2508/keryx
 
 # Or clone for standalone use
 git clone https://github.com/MKS2508/keryx.git
@@ -94,8 +94,8 @@ When installed as a project dependency, invoke via bun:
 ```bash
 # In your package.json scripts:
 {
-  "commit": "bun node_modules/keryx/src/commit-generator.ts",
-  "commit:auto": "bun node_modules/keryx/src/commit-generator.ts --auto-approve --no-push"
+  "commit": "bun node_modules/@mks2508/keryx/src/commit-generator.ts",
+  "commit:auto": "bun node_modules/@mks2508/keryx/src/commit-generator.ts --auto-approve --no-push"
 }
 ```
 
