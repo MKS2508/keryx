@@ -1149,7 +1149,7 @@ if (import.meta.main) {
         log.info('       keryx release-notes [options]');
         log.blank();
         log.info('Options:');
-        log.info('  --provider <name>            Text provider: agy|gemini-cli|gemini-sdk|groq|openrouter');
+        log.info('  --provider <name>            Text provider: agy|gemini-cli|gemini-sdk|groq|openrouter|anthropic-compatible');
         log.info('  --model <model-id>           Text model override');
         log.info('  --decision-provider <name>   Decision provider: jev (opt-in; reads TYPESAFE_API_KEY)');
         log.info('  --auto-approve               Execute commits automatically');

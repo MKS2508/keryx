@@ -2,7 +2,7 @@
  * Tests for the setup wizard — covers F11.
  *
  * Verifies that:
- * - `gemini-commit init` generates a valid `.commit-wizard.json`
+ * - `keryx-init` generates a valid `.commit-wizard.json`
  * - Auto-detects components from a monorepo layout (`apps/`, `packages/`)
  * - Detects provider preference from env vars
  * - Honours `input` overrides (used in non-interactive mode)

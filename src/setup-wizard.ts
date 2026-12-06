@@ -23,7 +23,7 @@ import logger from '@mks2508/better-logger';
 const log = logger;
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
 import { loadProjectConfig } from './project-config.js';
-import type { IProjectConfig, IProjectComponent } from './types/index.js';
+import type { IProjectConfig, IProjectComponent, ProviderName } from './types/index.js';
 
 
 /**
@@ -53,7 +53,7 @@ export interface ISetupWizardInput {
         includeChangelog?: boolean;
         includeTrailers?: boolean;
     };
-    provider?: 'gemini-sdk' | 'groq' | 'openrouter' | 'gemini-cli';
+    provider?: ProviderName;
     model?: string;
     noPush?: boolean;
     stagingMode?: 'all' | 'staged-only' | 'specific';
@@ -184,7 +184,12 @@ function humaniseComponentName(id: string): string {
  * 1. GEMINI_API_KEY -> gemini-2.5-flash
  * 2. GROQ_API_KEY -> llama-3.3-70b-versatile
  * 3. OPENROUTER_API_KEY -> anthropic/claude-sonnet-4
- * 4. (none)
+ * 4. ANTHROPIC_AUTH_TOKEN / ANTHROPIC_API_KEY -> claude-sonnet-4-5
+ * 5. (none)
+ *
+ * The `agy` binary is not checked here: this function reads the
+ * environment, and the CLI's auto-detection already prefers agy when
+ * it is installed.
  *
  * @returns Resolved provider/model pair, or null when no keys are set
  */
@@ -197,6 +202,9 @@ export function detectProviderPreference(): { provider: string; model: string } 
     }
     if (process.env.OPENROUTER_API_KEY) {
         return { provider: 'openrouter', model: 'anthropic/claude-sonnet-4' };
+    }
+    if (process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_API_KEY) {
+        return { provider: 'anthropic-compatible', model: 'claude-sonnet-4-5' };
     }
     return null;
 }
