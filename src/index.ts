@@ -43,10 +43,14 @@ export {
 
 // ─── Provider System ─────────────────────────────────────────
 export { createProvider, listProviders } from './providers/index.js';
+export { AgyProvider } from './providers/agy.js';
+export { AnthropicCompatibleProvider } from './providers/anthropic-compatible.js';
 export { GeminiSdkProvider } from './providers/gemini-sdk.js';
 export { GeminiCliProvider } from './providers/gemini-cli.js';
 export { GroqProvider } from './providers/groq.js';
+export { JevProvider } from './providers/jev.js';
 export { OpenRouterProvider } from './providers/openrouter.js';
+export { ProviderDeadlineError, withDeadline } from './providers/deadline.js';
 
 // ─── Configuration ───────────────────────────────────────────
 export { loadProjectConfig } from './project-config.js';
@@ -72,6 +76,7 @@ export type {
     // Provider
     ProviderName,
     IAIProvider,
+    IGenerateOptions,
     // Config
     IProjectConfig,
     IProjectComponent,

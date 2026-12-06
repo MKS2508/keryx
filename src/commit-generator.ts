@@ -589,7 +589,9 @@ export class CommitGenerator {
 
         // Stage 3: text provider writes the body
         const result = await tryCatchAsync(async () => {
-            const response = await this.provider.generate(prompt);
+            const response = await this.provider.generate(prompt, {
+                timeoutMs: this.options.timeoutMs,
+            });
             const responsePath = join(this.tempDir, 'response.md');
             writeFileSync(responsePath, response);
             return response;

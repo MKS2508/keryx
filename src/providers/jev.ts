@@ -13,9 +13,11 @@
  */
 
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
+import { withDeadline } from './deadline.js';
 import type {
     DecisionProviderName,
     IDecisionProvider,
+    IGenerateOptions,
 } from '../types/index.js';
 
 /**
@@ -83,11 +85,14 @@ export class JevProvider implements IDecisionProvider {
      *                    (the SDK accepts helper-built or raw shapes —
      *                    e.g. `{ type: 'noul', instructions, criteria }`
      *                    or `choice('instructions', { key: null, ... })`).
+     * @param options - Deadline for the call (timeout and/or abort signal).
      * @returns Provider response, generically typed for caller convenience
+     * @throws ProviderDeadlineError when the deadline expires or the caller aborts
      */
     async decide<T = unknown>(
         state: unknown,
         questions: Record<string, unknown>,
+        options: IGenerateOptions = {},
     ): Promise<T> {
         const apiKey = process.env.JEV_API_KEY || process.env.TYPESAFE_API_KEY;
         if (!apiKey) {
@@ -96,39 +101,55 @@ export class JevProvider implements IDecisionProvider {
             );
         }
 
-        const { TypeSafeClient } = await import('@typesafe-ai/sdk');
-        // Pass apiKey explicitly so we honor `JEV_API_KEY` (the SDK
-        // would only fall back to `TYPESAFE_API_KEY` on its own).
-        const client = new TypeSafeClient({ apiKey });
+        return withDeadline(async (signal) => {
+            const { TypeSafeClient } = await import('@typesafe-ai/sdk');
+            // Pass apiKey explicitly so we honor `JEV_API_KEY` (the SDK
+            // would only fall back to `TYPESAFE_API_KEY` on its own).
+            const client = new TypeSafeClient({ apiKey });
 
-        // The SDK's `systemOne` input is `{ state, model?, questions? }`.
-        // `model` is optional (the server picks the default if absent);
-        // we send it explicitly so users can pin a model in tests.
-        const response = await (client as unknown as {
-            systemOne: (input: {
-                state: unknown;
-                model: string;
-                questions: Record<string, unknown>;
-            }) => Promise<T>;
-        }).systemOne({
-            state,
-            model: this.model,
-            questions,
-        });
+            // The SDK's `systemOne` input is `{ state, model?, questions? }`.
+            // `model` is optional (the server picks the default if absent);
+            // we send it explicitly so users can pin a model in tests.
+            const response = await (client as unknown as {
+                systemOne: (
+                    input: {
+                        state: unknown;
+                        model: string;
+                        questions: Record<string, unknown>;
+                    },
+                    requestOptions?: { signal?: AbortSignal; timeout?: number },
+                ) => Promise<T>;
+            }).systemOne(
+                {
+                    state,
+                    model: this.model,
+                    questions,
+                },
+                {
+                    signal,
+                    ...(options.timeoutMs ? { timeout: options.timeoutMs } : {}),
+                },
+            );
 
-        return response;
+            return response;
+        }, options);
     }
 
     /**
      * Decision with Result pattern wrapping.
      * @param state - See `decide()`
      * @param questions - See `decide()`
+     * @param options - Deadline for the call (timeout and/or abort signal)
      * @returns Result with the typed answers or a PROVIDER_ERROR
      */
     async safeDecide<T = unknown>(
         state: unknown,
         questions: Record<string, unknown>,
+        options: IGenerateOptions = {},
     ): Promise<Result<T, ResultError<'PROVIDER_ERROR'>>> {
-        return tryCatchAsync(async () => this.decide<T>(state, questions), 'PROVIDER_ERROR');
+        return tryCatchAsync(
+            async () => this.decide<T>(state, questions, options),
+            'PROVIDER_ERROR',
+        );
     }
 }

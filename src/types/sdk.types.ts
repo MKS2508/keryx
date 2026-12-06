@@ -123,6 +123,11 @@ export interface ICommitGeneratorOptions {
     listProviders?: boolean;
     /** Run in quick mode (less detailed analysis) */
     quick?: boolean;
+    /**
+     * Deadline for the AI call, in milliseconds. `undefined` means no
+     * deadline — the call may take as long as the provider needs.
+     */
+    timeoutMs?: number;
 }
 
 /**

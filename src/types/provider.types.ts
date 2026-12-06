@@ -18,13 +18,37 @@
  * `agy` (v3.1) is the new default — a heavy CLI-backed LLM. The
  * gemini/groq/openrouter entries are kept for backward compatibility
  * and as fallbacks when agy is not installed.
+ *
+ * `anthropic-compatible` talks to any endpoint that speaks the
+ * Anthropic messages API (the official one or a proxy in front of it).
  */
 export type ProviderName =
     | 'gemini-cli'
     | 'gemini-sdk'
     | 'groq'
     | 'openrouter'
+    | 'anthropic-compatible'
     | 'agy';
+
+/**
+ * The deadline a caller puts on a provider call.
+ *
+ * Both fields are optional: with neither of them the call has no
+ * deadline and may take as long as the transport needs. With either of
+ * them the call ends at that point even if the transport ignores the
+ * abort signal.
+ */
+export interface IGenerateOptions {
+    /**
+     * Hard deadline in milliseconds. `undefined` or `0` means
+     * "no deadline".
+     */
+    timeoutMs?: number;
+    /**
+     * External cancellation signal (the caller's own `AbortSignal`).
+     */
+    signal?: AbortSignal;
+}
 
 /**
  * Decision provider identifiers. Today only `jev` (TypeSafe's System
@@ -58,9 +82,13 @@ export interface IAIProvider {
     /**
      * Generate a text response from the AI model.
      * @param prompt - The prompt to send
+     * @param options - Deadline for the call (timeout and/or abort signal).
+     *   Without it the call has no deadline.
      * @returns The AI-generated text response
+     * @throws ProviderDeadlineError when the deadline expires or the
+     *   caller aborts.
      */
-    generate(prompt: string): Promise<string>;
+    generate(prompt: string, options?: IGenerateOptions): Promise<string>;
     /**
      * Check if this provider is available (API key set, binary found, etc.).
      * @returns Whether the provider can be used
@@ -108,12 +136,14 @@ export interface IDecisionProvider {
      *                accepts whatever serializes.
      * @param questions - Map of question key -> SDK-shaped question
      *                    (e.g. `{ type: 'noul', instructions, criteria }`)
+     * @param options - Deadline for the call (timeout and/or abort signal).
      * @returns Provider-specific typed answer; callers narrow the shape
      *          via the generic parameter to match the questions they sent
      */
     decide<T = unknown>(
         state: unknown,
         questions: Record<string, unknown>,
+        options?: IGenerateOptions,
     ): Promise<T>;
     /**
      * Check if this provider is available (API key set, etc.).

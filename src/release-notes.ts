@@ -286,7 +286,23 @@ export interface IReleaseNotesOptions {
     to?: string;
     /** Prerelease mode passed through to release:plan (e.g. 'alpha') */
     prerelease?: string;
+    /**
+     * Deadline for the AI call, in milliseconds. Defaults to
+     * {@link DEFAULT_AI_TIMEOUT_MS} — the notes run inside a release,
+     * so a stuck AI call must not block it.
+     */
+    timeoutMs?: number;
 }
+
+/**
+ * The deadline of the AI call when the caller does not set one.
+ *
+ * Overridable with `KERYX_AI_TIMEOUT_MS` (or `RELEASE_NOTES_TIMEOUT_MS`,
+ * the name the Wraith release pipeline uses).
+ */
+export const DEFAULT_AI_TIMEOUT_MS = Number(
+    process.env.KERYX_AI_TIMEOUT_MS ?? process.env.RELEASE_NOTES_TIMEOUT_MS ?? 30_000,
+);
 
 /** Injectable subprocess seams (tests pass fakes). */
 export interface IReleaseNotesDeps {
@@ -463,7 +479,9 @@ export async function runReleaseNotes(
     if (candidates.length > 0) {
         const aiResult = await tryCatchAsync(async () => {
             const prompt = buildTrailerPrompt(candidates, bodies);
-            return await provider.generate(prompt);
+            return await provider.generate(prompt, {
+                timeoutMs: options.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
+            });
         }, 'PROVIDER_ERROR');
         if (isErr(aiResult)) return aiResult as any;
 

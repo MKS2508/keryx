@@ -15,6 +15,7 @@ import type {
     ProviderName,
 } from '../types/index.js';
 import { AgyProvider } from './agy.js';
+import { AnthropicCompatibleProvider } from './anthropic-compatible.js';
 import { GeminiCliProvider } from './gemini-cli.js';
 import { GeminiSdkProvider } from './gemini-sdk.js';
 import { GroqProvider } from './groq.js';
@@ -22,15 +23,18 @@ import { JevProvider } from './jev.js';
 import { OpenRouterProvider } from './openrouter.js';
 
 export { AgyProvider } from './agy.js';
+export { AnthropicCompatibleProvider } from './anthropic-compatible.js';
 export { GeminiCliProvider } from './gemini-cli.js';
 export { GeminiSdkProvider } from './gemini-sdk.js';
 export { GroqProvider } from './groq.js';
 export { JevProvider } from './jev.js';
 export { OpenRouterProvider } from './openrouter.js';
+export { ProviderDeadlineError, withDeadline } from './deadline.js';
 
 /** Text provider factory map. One entry per name. */
 const PROVIDER_MAP: Record<ProviderName, (model?: string) => IAIProvider> = {
     'agy': () => new AgyProvider(),
+    'anthropic-compatible': (model) => new AnthropicCompatibleProvider({ model }),
     'gemini-cli': () => new GeminiCliProvider(),
     'gemini-sdk': (model) => new GeminiSdkProvider(model),
     'groq': (model) => new GroqProvider(model),
@@ -56,6 +60,7 @@ const AUTO_DETECT_ORDER: ProviderName[] = [
     'gemini-sdk',
     'groq',
     'openrouter',
+    'anthropic-compatible',
     'gemini-cli',
 ];
 
@@ -83,6 +88,8 @@ function getProviderRequirement(name: ProviderName): string {
             return 'Set the GROQ_API_KEY environment variable.';
         case 'openrouter':
             return 'Set the OPENROUTER_API_KEY environment variable.';
+        case 'anthropic-compatible':
+            return 'Set ANTHROPIC_AUTH_TOKEN (or ANTHROPIC_API_KEY) and, for a proxy, ANTHROPIC_BASE_URL and ANTHROPIC_MODEL.';
     }
 }
 
@@ -142,6 +149,7 @@ export function createProvider(name?: string, model?: string): IAIProvider {
         `  - GEMINI_API_KEY    -> Gemini SDK\n` +
         `  - GROQ_API_KEY      -> Groq\n` +
         `  - OPENROUTER_API_KEY -> OpenRouter\n` +
+        `  - ANTHROPIC_AUTH_TOKEN (or ANTHROPIC_API_KEY) -> Anthropic-compatible endpoint\n` +
         `  Or install the agy or gemini CLI and ensure it is in your PATH.`,
     );
 }

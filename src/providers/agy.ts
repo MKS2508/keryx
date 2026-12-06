@@ -11,7 +11,8 @@
  */
 
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
-import type { IAIProvider, ProviderName } from '../types/index.js';
+import { ProviderDeadlineError } from './deadline.js';
+import type { IAIProvider, IGenerateOptions, ProviderName } from '../types/index.js';
 
 /**
  * Provider that pipes prompts to the local `agy` CLI binary in
@@ -62,17 +63,36 @@ export class AgyProvider implements IAIProvider {
      * use, so the safety surface is minimal (no shell, no filesystem).
      *
      * @param prompt - The prompt text to send
+     * @param options - Deadline for the call (timeout and/or abort signal).
+     *   `timeoutMs` is a hard kill: Bun terminates the CLI when the
+     *   deadline expires. The spawn blocks the event loop, so an abort
+     *   signal is honoured when the call starts, not while it runs.
      * @returns The CLI output text
+     * @throws ProviderDeadlineError when the deadline expires
      */
-    async generate(prompt: string): Promise<string> {
+    async generate(prompt: string, options: IGenerateOptions = {}): Promise<string> {
+        if (options.signal?.aborted) {
+            throw new ProviderDeadlineError('aborted');
+        }
+
         const result = Bun.spawnSync(
             ['agy', '-p', prompt, '--dangerously-skip-permissions'],
             {
                 cwd: process.cwd(),
                 stdout: 'pipe',
                 stderr: 'pipe',
+                ...(options.timeoutMs ? { timeout: options.timeoutMs } : {}),
             },
         );
+
+        // A null exit code means the process died by signal — with a
+        // deadline in place, that is the deadline.
+        if (result.exitCode === null) {
+            if (options.timeoutMs) {
+                throw new ProviderDeadlineError('timeout', options.timeoutMs);
+            }
+            throw new Error('agy CLI was killed by a signal');
+        }
 
         if (result.exitCode !== 0) {
             const error = result.stderr?.toString() || 'agy CLI failed';
@@ -85,9 +105,13 @@ export class AgyProvider implements IAIProvider {
     /**
      * Generate with Result pattern wrapping.
      * @param prompt - The prompt text to send
+     * @param options - Deadline for the call (timeout and/or abort signal)
      * @returns Result with the generated text or a PROVIDER_ERROR
      */
-    async safeGenerate(prompt: string): Promise<Result<string, ResultError<'PROVIDER_ERROR'>>> {
-        return tryCatchAsync(async () => this.generate(prompt), 'PROVIDER_ERROR');
+    async safeGenerate(
+        prompt: string,
+        options: IGenerateOptions = {},
+    ): Promise<Result<string, ResultError<'PROVIDER_ERROR'>>> {
+        return tryCatchAsync(async () => this.generate(prompt, options), 'PROVIDER_ERROR');
     }
 }
