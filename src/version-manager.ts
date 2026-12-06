@@ -10,10 +10,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import logger from '@mks2508/better-logger';
-// The logger writes through a transport queue, so the bytes leave the
+// The logger writes through an async pipeline, so the bytes leave the
 // process a tick after the call that produced them. Every exit below
-// flushes the queue first, or the output is lost when it is a pipe.
-import { flushTransports } from '@mks2508/better-logger';
+// drains the logger first (`logger.cleanup()` — the package's
+// documented shutdown recipe:
+// https://mks2508.github.io/advanced-logger/docs/transports.md), or
+// the output is lost when it is a pipe.
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { ok, err, isErr, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
@@ -24,6 +26,7 @@ import type {
     IVersionCommitInfo,
     VersionErrorCode,
 } from './types/index.js';
+import { installShutdownHandlers } from './utils/shutdown.js';
 
 
 /**
@@ -734,6 +737,9 @@ class VersionManager {
 
 // ─── CLI Entry Point ─────────────────────────────────────────
 if (import.meta.main) {
+    // Ctrl-C (or a TERM) drains the logger before leaving, so the lines
+    // already written are not lost with the process.
+    installShutdownHandlers();
     const manager = new VersionManager();
 
     const args = process.argv.slice(2);
@@ -748,7 +754,7 @@ if (import.meta.main) {
 
     if (type && !['major', 'minor', 'patch'].includes(type)) {
         log.error(`Invalid version type: ${type}. Valid: major, minor, patch`);
-        await flushTransports();
+        await log.cleanup();
         process.exit(1);
     }
 
@@ -762,7 +768,7 @@ if (import.meta.main) {
         log.info('  --type <type>           Force version type (major|minor|patch)');
         log.info('  --prefix <prefix>       Change prefix (pre-alpha|alpha|beta|rc|empty for stable)');
         log.info('  --help, -h              Show this help');
-        await flushTransports();
+        await log.cleanup();
         process.exit(0);
     }
 
@@ -780,7 +786,7 @@ if (import.meta.main) {
 
     if (isErr(result)) {
         log.error(`Version manager failed: ${result.error.message}`);
-        await flushTransports();
+        await log.cleanup();
         process.exit(1);
     }
 }

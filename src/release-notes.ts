@@ -23,15 +23,18 @@
 import { spawnSync } from 'child_process';
 import { resolve } from 'path';
 import logger from '@mks2508/better-logger';
-// The logger writes through a transport queue, so the bytes leave the
+// The logger writes through an async pipeline, so the bytes leave the
 // process a tick after the call that produced them. Every exit below
-// flushes the queue first, or the output is lost when it is a pipe.
-import { flushTransports } from '@mks2508/better-logger';
+// drains the logger first (`logger.cleanup()` — the package's
+// documented shutdown recipe:
+// https://mks2508.github.io/advanced-logger/docs/transports.md), or
+// the output is lost when it is a pipe.
 const log = logger;
 import { isErr, ok, err, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
 import { createProvider as defaultCreateProvider, createDecisionProvider as defaultCreateDecisionProvider } from './providers/index.js';
 import { loadProjectConfig } from './project-config.js';
 import { parseTrailers, TRAILER_KEYS, type ITrailer, type TrailerKey } from './trailers.js';
+import { installShutdownHandlers } from './utils/shutdown.js';
 import { ExitCode } from './reporter.js';
 import { trailerDecisionsQuestions, mapJevToTrailerDecisions } from './decisions.js';
 import type { IAIProvider, IDecisionProvider } from './types/index.js';
@@ -569,6 +572,10 @@ export function renderReleaseNotesMarkdown(report: IReleaseNotesReport): string 
  * @param args - Arguments after the `release-notes` subcommand
  */
 export async function runReleaseNotesCli(args: string[]): Promise<never> {
+    // Ctrl-C (or a TERM) drains the logger before leaving, so the lines
+    // already written are not lost with the process.
+    installShutdownHandlers();
+
     const get = (flag: string): string | undefined => {
         const idx = args.indexOf(flag);
         return idx > -1 && args[idx + 1] ? args[idx + 1] : undefined;
@@ -589,7 +596,7 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
         log.info('  --provider <name>     Provider: gemini-cli|gemini-sdk|groq|openrouter');
         log.info('  --model <model-id>    Model override');
         log.info('  --help, -h            Show this help');
-        await flushTransports();
+        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -619,7 +626,7 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
             // is a pipe (reproduced: piped runs exit 1 with no message).
             process.stderr.write(`${result.error.message}\n`);
         }
-        await flushTransports();
+        await log.cleanup();
         process.exit(ExitCode.ERROR);
     }
 
@@ -649,7 +656,7 @@ export async function runReleaseNotesCli(args: string[]): Promise<never> {
     } else {
         process.stdout.write(renderReleaseNotesMarkdown(report) + '\n');
     }
-    await flushTransports();
+    await log.cleanup();
     process.exit(ExitCode.SUCCESS);
 }
 

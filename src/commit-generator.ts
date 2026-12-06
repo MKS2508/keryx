@@ -12,12 +12,13 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { spawnSync } from 'child_process';
 import logger from '@mks2508/better-logger';
-// better-logger writes through a transport queue: the bytes leave the
+// better-logger writes through an async pipeline: the bytes leave the
 // process a tick AFTER the call that produced them. A `process.exit()`
 // right after a log call kills the process before that happens, so the
 // output disappears when stdout/stderr is a pipe (an agent capturing
-// the output sees nothing). Every exit below flushes the queue first.
-import { flushTransports } from '@mks2508/better-logger';
+// the output sees nothing). Every exit below drains the logger first
+// (`logger.cleanup()` — the package's documented shutdown recipe:
+// https://mks2508.github.io/advanced-logger/docs/transports.md).
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { ok, err, isErr, tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
@@ -27,6 +28,7 @@ import { runReleaseNotesCli } from './release-notes.js';
 import { createProvider, createDecisionProvider, listProviders, listDecisionProviders } from './providers/index.js';
 import { loadProjectConfig } from './project-config';
 import { detectTerminalCapabilities, formatProviderBadge, shouldUseFancyOutput, type ITerminalCapabilities } from './utils/index.js';
+import { installShutdownHandlers } from './utils/shutdown.js';
 import {
     decideStaging,
     applyStaging,
@@ -173,7 +175,10 @@ function parseCliArgs(argv: string[]): ICommitGeneratorOptions {
  * const generator = new CommitGenerator({ provider: 'groq', autoApprove: true });
  * const result = await generator.generate();
  * if (isOk(result)) {
- *   console.log(`Applied ${result.value.commitCount} commits`);
+ *   // The caller's own output, not a log of keryx's: a CLI writes it
+ *   // straight to stdout (the same pattern the logger's own docs use
+ *   // for product output).
+ *   process.stdout.write(`Applied ${result.value.commitCount} commits\n`);
  * }
  * ```
  */
@@ -1133,6 +1138,9 @@ export class CommitGenerator {
 
 // ─── CLI Entry Point ─────────────────────────────────────────
 if (import.meta.main) {
+    // Ctrl-C (or a TERM) drains the logger before leaving, so the lines
+    // already written are not lost with the process.
+    installShutdownHandlers();
     const args = process.argv.slice(2);
 
     // v3: subcommands. `release-notes` is headless and propose-only;
@@ -1145,7 +1153,7 @@ if (import.meta.main) {
     // because agents that probe `--version` want to capture it cleanly.
     if (args.includes('--version') || args.includes('-V')) {
         process.stdout.write(`keryx v${WIZARD_VERSION}\n`);
-        await flushTransports();
+        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1198,7 +1206,7 @@ if (import.meta.main) {
         log.info('  7  validation failed (auto-approve refused)');
         log.info('  8  staging error');
         log.blank();
-        await flushTransports();
+        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1241,7 +1249,7 @@ if (import.meta.main) {
             }
         }
         log.blank();
-        await flushTransports();
+        await log.cleanup();
         process.exit(ExitCode.SUCCESS);
     }
 
@@ -1262,6 +1270,6 @@ if (import.meta.main) {
 
     // v2.1: map the domain error to a distinct exit code so agents
     // can branch on "no changes" vs "AI failed" vs "push cancelled".
-    await flushTransports();
+    await log.cleanup();
     process.exit(isErr(result) ? mapErrorToExitCode(result.error) : ExitCode.SUCCESS);
 }

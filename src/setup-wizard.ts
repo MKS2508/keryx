@@ -19,15 +19,18 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs';
 import { join, basename } from 'path';
 import logger from '@mks2508/better-logger';
-// The logger writes through a transport queue, so the bytes leave the
+// The logger writes through an async pipeline, so the bytes leave the
 // process a tick after the call that produced them. Every exit below
-// flushes the queue first, or the output is lost when it is a pipe.
-import { flushTransports } from '@mks2508/better-logger';
+// drains the logger first (`logger.cleanup()` — the package's
+// documented shutdown recipe:
+// https://mks2508.github.io/advanced-logger/docs/transports.md), or
+// the output is lost when it is a pipe.
 // Alias so the file's existing `log.xxx(...)` call sites stay unchanged.
 const log = logger;
 import { tryCatchAsync, type Result, type ResultError } from '@mks2508/no-throw';
 import { loadProjectConfig } from './project-config.js';
 import type { IProjectConfig, IProjectComponent, ProviderName } from './types/index.js';
+import { installShutdownHandlers } from './utils/shutdown.js';
 
 
 /**
@@ -523,6 +526,9 @@ async function defaultPrompt(questions: ISetupQuestion[]): Promise<Record<string
 // ─── CLI entry point ──────────────────────────────────────────
 
 if (import.meta.main) {
+    // Ctrl-C (or a TERM) drains the logger before leaving, so the lines
+    // already written are not lost with the process.
+    installShutdownHandlers();
     const args = process.argv.slice(2);
     const force = args.includes('--force');
     const dryRun = args.includes('--dry-run');
@@ -536,14 +542,14 @@ if (import.meta.main) {
         log.info('  --force     Overwrite existing .commit-wizard.json');
         log.info('  --dry-run   Show the config that would be written without writing');
         log.info('  --help, -h  Show this help');
-        await flushTransports();
+        await log.cleanup();
         process.exit(0);
     }
 
     runSetupWizard({ force, dryRun }).then(async result => {
         if (!result.ok) {
             log.error(`Setup wizard failed: ${(result as any).error}`);
-            await flushTransports();
+            await log.cleanup();
             process.exit(1);
         }
     });

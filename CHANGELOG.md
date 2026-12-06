@@ -56,6 +56,10 @@ AI call.
   under `chatGenerationParams` and wraps the answer in an fp-style
   `Result`; the direct call is the same request with the same answer and
   one less moving part. The `@openrouter/sdk` dependency is gone.
+- **better-logger 0.18.2-alpha.1 → 0.18.5.** The pin was an alpha of an
+  older line; 0.18.5 is the latest on npm. Every exit of the CLI now
+  drains the logger with `logger.cleanup()` — the package's documented
+  shutdown recipe — instead of only flushing.
 - The auto-detection order is `agy` → Gemini SDK → Groq → OpenRouter →
   Anthropic-compatible → Gemini CLI.
 
@@ -66,7 +70,11 @@ AI call.
   call that produced them: `keryx --help`, `keryx --list-providers` and the
   help of the other binaries printed **nothing** when the output was a pipe —
   which is how an agent or a CI job runs the CLI. Every exit of the four CLI
-  entry points flushes the queue before leaving.
+  entry points drains the logger before leaving.
+- **Ctrl-C no longer throws the log away.** SIGINT and SIGTERM drain the
+  logger and leave with the exit code the shell expects (130 / 143); before,
+  a Ctrl-C during a long AI call killed the process and the buffered lines
+  with it.
 - The suite is hermetic: it runs with no API key in the environment and
   without touching the network.
 - The smoke scripts no longer import from an absolute `/tmp/keryx` path,

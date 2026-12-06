@@ -65,7 +65,7 @@
   "dependencies": {
     "@google/genai": "^1.47.0",
     "@inquirer/prompts": "^8.3.2",
-    "@mks2508/better-logger": "0.18.2-alpha.1",
+    "@mks2508/better-logger": "0.18.5",
     "@mks2508/no-throw": "^0.1.0",
     "@typesafe-ai/sdk": "^0.6.0",
     "groq-sdk": "^1.1.2"
